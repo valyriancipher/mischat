@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mischat — No-SIM Internet Chat, Voice & Video Calls</title>
+<meta name="description" content="Free no-SIM internet chat, voice calling, and video calling for school friends. Create or discover public study and hangout rooms over Wi-Fi with zero phone number required." />
+<meta property="og:title" content="Mischat — No-SIM Internet Chat, Voice & Video" />
+<meta property="og:description" content="Join school friends over Wi-Fi for live text chat, voice calls, video calls, polls, and notes sharing — no SIM card or login required." />
+<meta property="og:type" content="website" />
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --outer-bg: #98b6be;
+    --shell-bg: linear-gradient(135deg, #f9f5ef 0%, #f1f6f3 50%, #e5f1ec 100%);
+    --surface: #ffffff;
+    --surface-soft: #f5f7f6;
+    --active-row: #edf5f1;
+    --border: #e9eceb;
+    --ink: #111318;
+    --ink-soft: #6b7280;
+    --ink-faint: #9ca3af;
+    --bubble-other: #0d0f12;
+    --bubble-other-ink: #ffffff;
+    --bubble-me: #ffffff;
+    --bubble-me-ink: #111318;
+    --online: #22c55e;
+    --gold: #f59e0b;
+    --danger: #ef4444;
+    --shadow-shell: 0 28px 70px rgba(24, 46, 54, 0.24);
+    --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.045);
+    --shadow-bubble: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+
+  body.dark {
+    --outer-bg: #12171d;
+    --shell-bg: linear-gradient(135deg, #171c22 0%, #141920 100%);
+    --surface: #1d232b;
+    --surface-soft: #242b35;
+    --active-row: #27303b;
+    --border: rgba(255, 255, 255, 0.08);
+    --ink: #f3f4f6;
+    --ink-soft: #9ca3af;
+    --ink-faint: #6b7280;
+    --bubble-other: #0b0d10;
+    --bubble-other-ink: #f9fafb;
+    --bubble-me: #28303b;
+    --bubble-me-ink: #f9fafb;
+    --shadow-shell: 0 28px 70px rgba(0, 0, 0, 0.55);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+    background: var(--outer-bg);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font-family: inherit; }
+
+  /* Floating Framed Shell */
+  .stage {
+    width: 100vw; height: 100vh;
+    padding: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .shell {
+    width: 100%; height: 100%; max-width: 1420px;
+    background: var(--shell-bg);
+    border-radius: 26px;
+    box-shadow: var(--shadow-shell);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    display: flex; overflow: hidden; position: relative;
+    padding: 14px 14px 14px 0;
+    gap: 12px;
+  }
+  body.dark .shell { border-color: rgba(255,255,255,0.08); }
+
+  /* Left Slim Icon Rail */
+  .rail {
+    width: 66px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 10px 0 8px;
+  }
+  .rail-brand {
+    width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .rail-group { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .rail-btn {
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid transparent;
+    background: rgba(255,255,255,0.58); color: var(--ink-soft);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.16s ease;
+    position: relative;
+  }
+  body.dark .rail-btn { background: rgba(255,255,255,0.06); }
+  .rail-btn:hover { background: var(--surface); color: var(--ink); border-color: var(--border); transform: translateY(-1px); }
+  .rail-btn.active { background: #0d0f12; color: #ffffff; box-shadow: 0 8px 18px rgba(13,15,18,0.22); }
+  body.dark .rail-btn.active { background: #ffffff; color: #0d0f12; }
+  .rail-me {
+    width: 40px; height: 40px; border-radius: 50%; border: none;
+    background: #0d0f12; color: #fff; font-size: 16px; font-weight: 800;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    position: relative; box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+  }
+  .rail-me .dot {
+    position: absolute; right: 0; bottom: 0; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--online); border: 2px solid #f5f5f0;
+  }
+
+  /* Middle Messages Column */
+  .sidebar {
+    width: 300px; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 10px;
+    min-height: 0; z-index: 30;
+    transition: transform 0.22s ease;
+  }
+  .search-card {
+    background: var(--surface); border-radius: 16px; padding: 10px 14px;
+    box-shadow: var(--shadow-card); border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .search-card input {
+    border: none; background: transparent; color: var(--ink); font-size: 13.5px;
+    outline: none; width: 100%;
+  }
+  .search-card input::placeholder { color: var(--ink-faint); }
+
+  .list-card {
+    flex: 1; min-height: 0; background: var(--surface); border-radius: 20px;
+    box-shadow: var(--shadow-card); border: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .list-head {
+    padding: 16px 16px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .list-head h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+
+  .room-strip {
+    margin: 0 12px 8px; padding: 9px 11px; border-radius: 13px;
+    background: var(--surface-soft); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .room-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .room-code-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: var(--ink);
+  }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    color: var(--online);
+  }
+  .status-pill.warn { color: var(--gold); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .strip-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pill-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 99px; padding: 4px 9px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .pill-btn:hover { background: #0d0f12; color: #fff; border-color: #0d0f12; }
+  .pill-btn.solid { background: #0d0f12; color: #fff; border-color: #0d0f12; }
+  body.dark .pill-btn.solid { background: #fff; color: #0d0f12; border-color: #fff; }
+
+  .side-scroll { flex: 1; overflow-y: auto; padding: 2px 8px 10px; }
+  .sec-label {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--ink-faint); padding: 10px 8px 5px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ch-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border-radius: 13px; cursor: pointer; transition: background 0.14s;
+    margin-bottom: 2px;
+  }
+  .ch-row:hover { background: var(--surface-soft); }
+  .ch-row.active { background: var(--active-row); }
+  .av-circle {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+    background: var(--surface-soft); border: 1px solid var(--border); position: relative;
+  }
+  .av-circle .online-dot {
+    position: absolute; right: 0; bottom: 0; width: 9px; height: 9px;
+    border-radius: 50%; background: var(--online); border: 2px solid var(--surface);
+  }
+  .ch-mid { flex: 1; min-width: 0; }
+  .ch-name-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .ch-name { font-size: 13.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-time { font-size: 10.5px; color: var(--ink-faint); flex-shrink: 0; }
+  .ch-preview-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px; }
+  .ch-preview { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-preview.typing { color: var(--online); font-weight: 600; }
+  .unread-dot {
+    background: var(--gold); color: #fff; font-size: 10px; font-weight: 800;
+    min-width: 18px; height: 18px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; padding: 0 5px;
+  }
+  .ticks { color: var(--online); font-size: 11px; font-weight: 700; }
+
+  .member-call-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .member-call-btn:hover { background: #0d0f12; color: #fff; border-color: #0d0f12; }
+
+  /* Right Main Chat Surface */
+  .main {
+    flex: 1; min-width: 0; background: var(--surface);
+    border-radius: 20px; box-shadow: var(--shadow-card); border: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .topbar {
+    height: 66px; padding: 0 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .menu-toggle { display: none; }
+  .ch-title { font-size: 15.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .ch-sub { font-size: 11.5px; color: var(--online); font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .top-icon-btn {
+    height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--ink-soft); font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.14s;
+  }
+  .top-icon-btn:hover { color: var(--ink); background: var(--surface-soft); border-color: #cfd5db; }
+  .top-icon-btn.primary { background: #0d0f12; color: #fff; border-color: #0d0f12; }
+  .top-icon-btn.primary:hover { opacity: 0.9; }
+  body.dark .top-icon-btn.primary { background: #fff; color: #0d0f12; border-color: #fff; }
+
+  /* Call Stage */
+  .call-stage {
+    display: none; flex-direction: column; gap: 10px;
+    background: #0d0f12; color: #fff; padding: 12px 18px;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .call-stage.active { display: flex; }
+  .call-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .call-badge {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700;
+    color: var(--online); background: rgba(34, 197, 94, 0.14); padding: 4px 11px; border-radius: 99px;
+  }
+  .call-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; max-height: 230px; overflow-y: auto; }
+  .video-tile {
+    position: relative; background: #181c22; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 10;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .video-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .video-tile .tile-avatar {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 6px; background: #181c22;
+  }
+  .video-tile .tile-avatar.hidden { display: none; }
+  .video-tile .tile-label {
+    position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600;
+    background: rgba(0, 0, 0, 0.65); color: #fff; padding: 3px 8px; border-radius: 7px;
+  }
+  .call-controls { display: flex; gap: 7px; flex-wrap: wrap; }
+  .call-btn {
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff;
+    border-radius: 99px; padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .call-btn:hover { background: rgba(255,255,255,0.16); }
+  .call-btn.off { background: rgba(245, 158, 11, 0.26); border-color: var(--gold); color: #fde68a; }
+  .call-btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+  /* Messages Canvas */
+  .messages {
+    flex: 1; overflow-y: auto; padding: 18px 22px;
+    background: var(--surface-soft);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .sys-msg {
+    align-self: center; font-size: 11.5px; font-weight: 600; color: var(--ink-soft);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 5px 13px; border-radius: 99px; text-align: center;
+  }
+  .msg-row { display: flex; gap: 10px; max-width: 78%; align-items: flex-start; }
+  .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-av {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    margin-top: 2px;
+  }
+  .msg-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .msg-row.me .msg-col { align-items: flex-end; }
+  .msg-bubble {
+    padding: 11px 15px; border-radius: 18px; font-size: 13.8px; line-height: 1.48;
+    word-break: break-word; position: relative;
+  }
+  .msg-row:not(.me) .msg-bubble {
+    background: var(--bubble-other); color: var(--bubble-other-ink);
+    border-top-left-radius: 6px;
+    box-shadow: 0 6px 18px rgba(13, 15, 18, 0.14);
+  }
+  .msg-row.me .msg-bubble {
+    background: var(--bubble-me); color: var(--bubble-me-ink);
+    border: 1px solid var(--border); border-top-right-radius: 6px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .msg-sender-inline { font-size: 11px; font-weight: 700; opacity: 0.65; margin-bottom: 3px; }
+  .msg-foot {
+    font-size: 10.5px; color: var(--ink-faint); display: flex; align-items: center; gap: 5px; padding: 0 4px;
+  }
+  .reply-quote {
+    font-size: 12px; padding: 6px 9px; border-left: 3px solid var(--online);
+    background: rgba(148,163,184,0.15); border-radius: 7px; margin-bottom: 7px;
+  }
+  .msg-img {
+    max-width: min(320px, 64vw); max-height: 250px; border-radius: 12px;
+    display: block; margin-top: 6px;
+  }
+
+  /* Poll styled like Nixtio embedded white cards */
+  .poll-card { min-width: 230px; }
+  .poll-q { font-weight: 700; margin-bottom: 9px; font-size: 13.5px; }
+  .poll-opt {
+    width: 100%; text-align: left; border: 1px solid var(--border);
+    background: #ffffff; color: #111318; border-radius: 12px;
+    padding: 9px 12px; margin-bottom: 6px; cursor: pointer; position: relative; overflow: hidden;
+    display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;
+  }
+  .poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(34, 197, 94, 0.22); pointer-events: none; transition: width 0.2s; }
+  .poll-opt span { position: relative; z-index: 1; }
+
+  .msg-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
+  .msg-row:hover .msg-actions { opacity: 1; }
+  .mini-act {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink-soft);
+    border-radius: 99px; padding: 2px 7px; font-size: 11px; cursor: pointer;
+  }
+  .mini-act:hover { color: var(--ink); border-color: var(--ink); }
+  .reactions-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+  .react-pill {
+    font-size: 11px; padding: 2px 8px; border-radius: 99px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--ink); cursor: pointer;
+  }
+  .react-pill.mine { border-color: #0d0f12; background: var(--active-row); font-weight: 700; }
+
+  /* Floating Composer Pill */
+  .typing-bar { height: 20px; padding: 2px 22px 0; font-size: 11.5px; color: var(--online); font-weight: 600; background: var(--surface-soft); }
+  .reply-banner {
+    display: none; align-items: center; justify-content: space-between;
+    padding: 7px 18px; background: var(--surface); border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--ink-soft);
+  }
+  .reply-banner.show { display: flex; }
+  .composer-wrap {
+    padding: 12px 18px 14px; background: var(--surface-soft); flex-shrink: 0;
+  }
+  .composer {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 6px 6px 14px;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  }
+  .composer input[type="text"] {
+    flex: 1; border: none; background: transparent; color: var(--ink);
+    font-size: 14px; outline: none; padding: 6px 4px;
+  }
+  .composer input[type="text"]::placeholder { color: var(--ink-faint); }
+  .comp-icon {
+    width: 34px; height: 34px; border-radius: 50%; border: none;
+    background: transparent; color: var(--ink-soft); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; transition: all 0.14s;
+  }
+  .comp-icon:hover { background: var(--surface-soft); color: var(--ink); }
+  .send-circle {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: #0d0f12; color: #ffffff; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: transform 0.14s, opacity 0.14s;
+  }
+  .send-circle:hover { transform: scale(1.05); }
+  body.dark .send-circle { background: #ffffff; color: #0d0f12; }
+
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15, 23, 32, 0.52);
+    backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
+    padding: 16px; z-index: 60;
+  }
+  .modal-bg.hidden { display: none; }
+  .modal {
+    width: min(470px, 96vw); background: var(--surface); border: 1px solid var(--border);
+    border-radius: 22px; padding: 24px; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .modal p { margin: 0 0 14px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .field input[type="text"] {
+    width: 100%; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface-soft); color: var(--ink); font-size: 14px; outline: none;
+  }
+  .field input[type="text"]:focus { border-color: #0d0f12; }
+  .emoji-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .emoji-opt {
+    width: 36px; height: 36px; border-radius: 11px; border: 2px solid transparent;
+    background: var(--surface-soft); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .emoji-opt.sel { border-color: #0d0f12; background: var(--active-row); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .btn-dark {
+    border: none; background: #0d0f12; color: #fff; border-radius: 11px;
+    padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  body.dark .btn-dark { background: #fff; color: #0d0f12; }
+  .btn-ghost {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 11px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-ghost:hover { background: var(--surface-soft); }
+
+  .dir-list { display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; margin: 10px 0; }
+  .dir-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 13px; background: var(--surface-soft); border: 1px solid var(--border);
+  }
+  .dir-tag {
+    display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+    background: var(--active-row); color: var(--online); margin-left: 6px;
+  }
+  .tab-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab-btn {
+    flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: #0d0f12; border-color: #0d0f12; color: #fff; }
+  body.dark .tab-btn.active { background: #fff; color: #0d0f12; }
+  .deploy-box {
+    background: var(--surface-soft); border: 1px solid var(--border); border-radius: 13px;
+    padding: 13px; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft);
+  }
+  .deploy-box b { color: var(--ink); }
+  .deploy-box code {
+    background: rgba(15,23,42,0.08); color: var(--ink); padding: 1px 6px; border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+  }
+  .ring-pulse {
+    width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 30px;
+    background: #0d0f12; color: #fff; box-shadow: 0 0 0 12px rgba(34,197,94,0.22);
+  }
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: #0d0f12; color: #fff; padding: 9px 16px; border-radius: 99px;
+    font-size: 12.5px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    z-index: 80; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 820px) {
+    .stage { padding: 0; }
+    .shell { border-radius: 0; padding: 0; gap: 0; }
+    .rail { display: none; }
+    .sidebar {
+      position: fixed; top: 0; bottom: 0; left: 0; width: 290px;
+      background: var(--shell-bg); padding: 10px;
+      transform: translateX(-100%); box-shadow: 16px 0 40px rgba(0,0,0,0.25);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .main { border-radius: 0; border: none; }
+    .menu-toggle { display: inline-flex; }
+    .msg-row { max-width: 92%; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="shell">
+    <!-- SLIM LEFT ICON RAIL -->
+    <nav class="rail" aria-label="Workspace Navigation">
+      <div class="rail-brand" id="btn-brand-home" title="Mischat">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <rect x="4" y="8" width="7" height="16" rx="3.5" fill="currentColor"/>
+          <rect x="13" y="4" width="7" height="10" rx="3.5" fill="currentColor"/>
+          <rect x="13" y="18" width="7" height="10" rx="3.5" fill="currentColor"/>
+          <rect x="22" y="8" width="7" height="16" rx="3.5" fill="currentColor"/>
+        </svg>
+      </div>
+
+      <div class="rail-group">
+        <button class="rail-btn" id="rail-discover" type="button" title="Discover Public Rooms">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        </button>
+        <button class="rail-btn" id="rail-new-ch" type="button" title="New Channel">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </button>
+        <button class="rail-btn" id="rail-poll" type="button" title="Create Quick Poll">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </button>
+        <button class="rail-btn active" id="rail-chat" type="button" title="Messages">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </button>
+      </div>
+
+      <div class="rail-group">
+        <button class="rail-btn" id="btn-sound" type="button" title="Toggle Notification Sound">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        </button>
+        <button class="rail-btn" id="btn-theme" type="button" title="Switch Light / Dark Mode">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+        </button>
+        <button class="rail-me" id="btn-edit-profile" type="button" title="Edit Profile">
+          <span id="me-avatar-emoji">😎</span><span class="dot"></span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MIDDLE MESSAGES SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="search-card">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--ink-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="search-input" type="text" placeholder="Search" />
+      </div>
+
+      <div class="list-card">
+        <div class="list-head">
+          <h1>Messages</h1>
+          <span class="status-pill" id="conn-pill"><span class="status-dot"></span><span id="conn-text">Connecting</span></span>
+        </div>
+
+        <div class="room-strip">
+          <div class="room-strip-top">
+            <span class="room-code-pill" id="room-code-display">MIS-10A</span>
+            <button class="pill-btn solid" id="btn-copy-code" type="button">Copy</button>
+          </div>
+          <div class="strip-actions">
+            <button class="pill-btn" id="btn-join-modal" type="button">Join / Switch Room</button>
+            <button class="pill-btn" id="btn-discover" type="button">Discover</button>
+            <button class="pill-btn" id="btn-demo-toggle" type="button">Bot: OFF</button>
+          </div>
+        </div>
+
+        <div class="side-scroll">
+          <div class="sec-label">
+            <span>Channels</span>
+            <button class="pill-btn" id="btn-add-ch" type="button" style="padding:2px 8px;">+ New</button>
+          </div>
+          <div id="channel-list"></div>
+
+          <div class="sec-label">
+            <span>Online Friends (<span id="online-count">1</span>)</span>
+          </div>
+          <div id="member-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT CHAT PANE -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="top-icon-btn menu-toggle" id="btn-menu" type="button">&#9776;</button>
+          <div class="av-circle" style="width:40px;height:40px;"><span id="active-ch-icon">💬</span><span class="online-dot"></span></div>
+          <div>
+            <div class="ch-title" id="active-ch-title"># general</div>
+            <div class="ch-sub"><span class="status-dot"></span><span id="active-ch-desc">Online &bull; No-SIM Internet Room</span></div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="top-icon-btn" id="btn-voice-call" type="button" title="Start Voice Call">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <span class="hide-sm">Voice</span>
+          </button>
+          <button class="top-icon-btn primary" id="btn-video-call" type="button" title="Start Video Call">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            <span class="hide-sm">Video</span>
+          </button>
+          <button class="top-icon-btn" id="btn-export" type="button" title="Export Chat Log">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- LIVE VOICE & VIDEO CALL STAGE -->
+      <section class="call-stage" id="call-stage">
+        <div class="call-header">
+          <div class="call-badge"><span class="status-dot"></span><span id="call-status-label">In Call</span> &bull; <span id="call-timer">00:00</span></div>
+          <div class="call-controls">
+            <button class="call-btn" id="btn-mic-toggle" type="button">Mic: ON</button>
+            <button class="call-btn" id="btn-cam-toggle" type="button">Cam: ON</button>
+            <button class="call-btn" id="btn-screen-share" type="button">Share Screen</button>
+            <button class="call-btn danger" id="btn-end-call" type="button">End Call</button>
+          </div>
+        </div>
+        <div class="call-grid" id="call-grid"></div>
+      </section>
+
+      <div class="messages" id="messages"></div>
+      <div class="typing-bar" id="typing-bar"></div>
+
+      <div class="reply-banner" id="reply-banner">
+        <span id="reply-text">Replying to ...</span>
+        <button class="pill-btn" id="btn-cancel-reply" type="button">Cancel</button>
+      </div>
+
+      <div class="composer-wrap">
+        <form class="composer" id="composer">
+          <input type="file" id="img-input" accept="image/*" style="display:none;" />
+          <button class="comp-icon" id="btn-img" type="button" title="Attach Photo or Notes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button class="comp-icon" id="btn-poll" type="button" title="Create Poll">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </button>
+          <input type="text" id="msg-input" placeholder="Write a Message" autocomplete="off" />
+          <button class="send-circle" type="submit" title="Send Message">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </form>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ONBOARDING / PROFILE MODAL -->
+<div class="modal-bg" id="modal-profile">
+  <div class="modal">
+    <h2>Welcome to Mischat</h2>
+    <p>Chat, voice call, and video call your school friends over Wi-Fi — <b>no SIM card, no phone number, no account</b>.</p>
+    <div class="field">
+      <label>Your Display Name</label>
+      <input type="text" id="inp-name" maxlength="22" placeholder="e.g. Aarav, Riya, Alex" />
+    </div>
+    <div class="field">
+      <label>Status / Class (optional)</label>
+      <input type="text" id="inp-status" maxlength="32" placeholder="e.g. Class 10B • Studying Math" />
+    </div>
+    <div class="field">
+      <label>Pick Avatar</label>
+      <div class="emoji-pick" id="emoji-pick"></div>
+    </div>
+    <div class="field">
+      <label>Room Code (Share with friends to connect live)</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="inp-room" maxlength="20" placeholder="MIS-10A" style="text-transform:uppercase;font-family:monospace;font-weight:700;" />
+        <button class="btn-ghost" id="btn-rand-room" type="button">Random</button>
+      </div>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+      <input type="checkbox" id="chk-public" checked style="width:16px;height:16px;accent-color:#0d0f12;" />
+      <label for="chk-public" style="margin:0;text-transform:none;font-size:12.5px;color:var(--ink);cursor:pointer;">List room in Public Internet Directory (Discoverable)</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btn-open-discover-from-init" type="button">Browse Public Rooms</button>
+      <button class="btn-ghost" id="btn-join-room" type="button">Join Friend's Room</button>
+      <button class="btn-dark" id="btn-host-room" type="button">Create &amp; Host Room</button>
+    </div>
+  </div>
+</div>
+
+<!-- POLL MODAL -->
+<div class="modal-bg hidden" id="modal-poll">
+  <div class="modal">
+    <h2>Create a Mischat Poll</h2>
+    <p>Ask your classmates a quick question with live voting.</p>
+    <div class="field"><label>Question</label><input type="text" id="poll-q" placeholder="e.g. Which subject should we revise first?" /></div>
+    <div class="field"><label>Option 1</label><input type="text" id="poll-o1" placeholder="Physics" /></div>
+    <div class="field"><label>Option 2</label><input type="text" id="poll-o2" placeholder="Maths" /></div>
+    <div class="field"><label>Option 3 (Optional)</label><input type="text" id="poll-o3" placeholder="Take a gaming break" /></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btn-poll-cancel" type="button">Cancel</button>
+      <button class="btn-dark" id="btn-poll-send" type="button">Post Poll</button>
+    </div>
+  </div>
+</div>
+
+<!-- NEW CHANNEL MODAL -->
+<div class="modal-bg hidden" id="modal-ch">
+  <div class="modal">
+    <h2>Create New Channel</h2>
+    <p>Add a topic channel for your squad (e.g. science-notes, football, exam-prep).</p>
+    <div class="field"><label>Channel Name</label><input type="text" id="inp-ch-name" maxlength="20" placeholder="science-notes" /></div>
+    <div class="field"><label>Description</label><input type="text" id="inp-ch-desc" maxlength="50" placeholder="Share diagrams & chapter notes" /></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btn-ch-cancel" type="button">Cancel</button>
+      <button class="btn-dark" id="btn-ch-create" type="button">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- INCOMING CALL MODAL -->
+<div class="modal-bg hidden" id="modal-incoming">
+  <div class="modal" style="text-align:center;max-width:360px;">
+    <div class="ring-pulse" id="inc-avatar">📞</div>
+    <h2 id="inc-caller">Incoming Call</h2>
+    <p id="inc-type">wants to start a live WebRTC call with you</p>
+    <div class="modal-actions" style="justify-content:center;">
+      <button class="call-btn danger" id="btn-decline-call" type="button">Decline</button>
+      <button class="btn-ghost" id="btn-accept-audio" type="button">Accept Voice</button>
+      <button class="btn-dark" id="btn-accept-video" type="button">Accept Video</button>
+    </div>
+  </div>
+</div>
+
+<!-- DISCOVER PUBLIC ROOMS & INTERNET HOSTING MODAL -->
+<div class="modal-bg hidden" id="modal-discover">
+  <div class="modal" style="max-width:520px;">
+    <h2>Discover &amp; Share on Internet</h2>
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-public" type="button">Live Public Rooms</button>
+      <button class="tab-btn" id="tab-publish" type="button">Put Live on Internet (Free)</button>
+    </div>
+    <div id="pane-public">
+      <p>Public Mischats hosted over WebRTC P2P appear here automatically. Click <b>Join</b> to jump in with zero SIM required.</p>
+      <div class="dir-list" id="dir-list"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btn-dir-refresh" type="button">Refresh Directory</button>
+        <button class="btn-dark" id="btn-copy-link" type="button">Copy Invite Link</button>
+        <button class="btn-ghost" id="btn-dir-close" type="button">Close</button>
+      </div>
+    </div>
+    <div id="pane-publish" style="display:none;">
+      <div class="deploy-box">
+        <b>Make Mischat discoverable at your own public HTTPS URL (free forever):</b><br/><br/>
+        1. Save this file as <code>index.html</code>.<br/>
+        2. Upload it to a public GitHub repo (e.g. <code>mischat</code>) and enable <b>Settings &rarr; Pages &rarr; Deploy from main</b>.<br/>
+        3. Share your live link (e.g. <code>https://yourname.github.io/mischat/?room=MIS-10A</code>) — every friend who clicks it auto-joins your room with live text, voice, and video calls over Wi-Fi!<br/><br/>
+        <b>Direct Invite Link for Current Room:</b><br/>
+        <code id="invite-url-preview" style="display:block;margin-top:4px;padding:6px 8px;word-break:break-all;"></code>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-dark" id="btn-copy-link-2" type="button">Copy Invite Link</button>
+        <button class="btn-ghost" id="btn-dir-close-2" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const AVATARS = ['😎','🚀','⚡','🎮','🎧','📚','🦊','🐉','🏀','🎨'];
+  const COLORS = ['#111318','#0f766e','#4338ca','#b45309','#be185d','#15803d','#1d4ed8','#7e22ce'];
+  const QUICK_REACTS = ['🔥','😂','👍','❤️','🎉'];
+
+  const uid = () => 'u_' + Math.random().toString(36).slice(2, 10);
+  const mid = () => 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  const randCode = () => 'MIS-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+
+  let audioCtx = null, soundOn = true;
+  function playPop(freq = 640) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, now);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.08);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + 0.09);
+    } catch (_) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  let me = { id: uid(), peerId: null, name: 'Student', status: 'Online on Wi-Fi', emoji: '😎', color: COLORS[0] };
+  let roomCode = randCode();
+  let isHost = true;
+  let activeCh = 'general';
+  let replyingTo = null;
+  let searchQ = '';
+  let demoBots = false;
+  let isPublicRoom = true;
+
+  let channels = [
+    { id: 'general', name: 'general', icon: '💬', desc: 'Hangout & daily updates', unread: 0 },
+    { id: 'homework-help', name: 'homework-help', icon: '📚', desc: 'Notes, doubts & exam prep', unread: 0 },
+    { id: 'gaming', name: 'gaming', icon: '🎮', desc: 'Squad up & match codes', unread: 0 },
+    { id: 'memes-media', name: 'memes-media', icon: '📸', desc: 'Photos & funny moments', unread: 0 }
+  ];
+  let messages = [];
+  let members = new Map();
+  let typingUsers = new Map();
+
+  let peer = null, hostConn = null, clientConns = new Map(), bc = null;
+  let lobbyPeer = null, lobbyConn = null, publicRooms = new Map();
+  let localStream = null, activeCalls = new Map(), pendingCall = null;
+  let inCall = false, callVideoOn = true, callMicOn = true, callStartTs = 0, callTimerInt = null, ringInterval = null;
+
+  try {
+    const saved = localStorage.getItem('mischat_profile_v1');
+    if (saved) me = Object.assign(me, JSON.parse(saved));
+    const savedRoom = localStorage.getItem('mischat_room_v1');
+    if (savedRoom) roomCode = savedRoom;
+  } catch (_) {}
+
+  function saveProfile() {
+    try {
+      localStorage.setItem('mischat_profile_v1', JSON.stringify(me));
+      localStorage.setItem('mischat_room_v1', roomCode);
+    } catch (_) {}
+  }
+
+  function setConnStatus(label, ok) {
+    document.getElementById('conn-text').textContent = label;
+    document.getElementById('conn-pill').classList.toggle('warn', !ok);
+  }
+
+  function cleanupNet() {
+    if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+    hostConn = null;
+    clientConns.clear();
+    if (bc) { try { bc.close(); } catch (_) {} bc = null; }
+  }
+
+  function broadcastPacket(pkt, excludePeerId = null) {
+    if (bc) { try { bc.postMessage(pkt); } catch (_) {} }
+    if (isHost) {
+      clientConns.forEach((conn, pid) => {
+        if (pid !== excludePeerId && conn.open) { try { conn.send(pkt); } catch (_) {} }
+      });
+    } else if (hostConn && hostConn.open) {
+      try { hostConn.send(pkt); } catch (_) {}
+    }
+  }
+
+  function connectRoom(code, hostMode) {
+    cleanupNet();
+    roomCode = code.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 18) || randCode();
+    isHost = hostMode;
+    saveProfile();
+
+    document.getElementById('room-code-display').textContent = roomCode;
+    members.clear();
+    members.set(me.id, me);
+    renderMembers();
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('mischat_' + roomCode);
+      bc.onmessage = (ev) => handlePacket(ev.data, null, true);
+      bc.postMessage({ type: 'hello', member: me });
+    }
+
+    const hostPeerId = 'mischat-v1-' + roomCode.toLowerCase();
+    setConnStatus('Connecting', false);
+
+    if (typeof Peer === 'undefined') {
+      setConnStatus('Local Mode', false);
+      addSysMsg(`Joined ${roomCode} in local mode. Open another tab or turn on Bot to test.`);
+      return;
+    }
+
+    try {
+      peer = isHost ? new Peer(hostPeerId) : new Peer();
+      let settled = false;
+      const fallbackTimer = setTimeout(() => { if (!settled) setConnStatus('Local Mode', false); }, 6000);
+
+      peer.on('open', (myPeerId) => {
+        settled = true; clearTimeout(fallbackTimer);
+        me.peerId = myPeerId;
+        members.set(me.id, me);
+        renderMembers();
+        if (isHost) {
+          setConnStatus('Online', true);
+          addSysMsg(`Room ${roomCode} is live over the internet! Share your Room Code or Invite Link with friends.`);
+          if (isPublicRoom) announcePublicRoom();
+        } else {
+          setConnStatus('Linking', false);
+          hostConn = peer.connect(hostPeerId, { reliable: true });
+          hostConn.on('open', () => {
+            setConnStatus('Online', true);
+            hostConn.send({ type: 'hello', member: me });
+            addSysMsg(`Connected to ${roomCode} over the internet!`);
+          });
+          hostConn.on('data', (data) => handlePacket(data, hostConn.peer, false));
+          hostConn.on('close', () => { setConnStatus('Offline', false); addSysMsg('Room host went offline.'); });
+          hostConn.on('error', () => { setConnStatus('Not Found', false); showToast('Could not reach host. Check Room Code or host it yourself.'); });
+        }
+      });
+
+      peer.on('connection', (conn) => {
+        clientConns.set(conn.peer, conn);
+        conn.on('data', (data) => {
+          handlePacket(data, conn.peer, false);
+          if (isHost && data && data.type !== 'sync_state') broadcastPacket(data, conn.peer);
+        });
+        conn.on('close', () => {
+          clientConns.delete(conn.peer);
+          if (conn._memberId) {
+            const left = members.get(conn._memberId);
+            members.delete(conn._memberId);
+            renderMembers();
+            if (left) { addSysMsg(`${left.name} left the room.`); broadcastPacket({ type: 'leave', id: left.id }); }
+          }
+        });
+      });
+
+      peer.on('call', (call) => {
+        const meta = call.metadata || {};
+        if (inCall && localStream) {
+          call.answer(localStream);
+          attachMediaCall(call, meta.name || 'Friend', meta.emoji || '📞');
+          return;
+        }
+        pendingCall = call;
+        document.getElementById('inc-avatar').textContent = meta.emoji || '📞';
+        document.getElementById('inc-caller').textContent = meta.name || 'School Friend';
+        document.getElementById('inc-type').textContent = meta.video ? 'is starting a live Video Call' : 'is starting a live Voice Call';
+        document.getElementById('modal-incoming').classList.remove('hidden');
+        startRingtone();
+      });
+
+      peer.on('error', (err) => {
+        settled = true; clearTimeout(fallbackTimer);
+        if (err && err.type === 'unavailable-id' && isHost) {
+          showToast('Room already hosted — joining it instead!');
+          connectRoom(roomCode, false);
+          return;
+        }
+        setConnStatus('Local Mode', false);
+      });
+    } catch (_) {
+      setConnStatus('Local Mode', false);
+    }
+  }
+
+  function handlePacket(pkt, fromPeerId, fromBC) {
+    if (!pkt || !pkt.type) return;
+    if (pkt.type === 'hello' && pkt.member) {
+      const m = pkt.member;
+      if (m.id === me.id) return;
+      const isNew = !members.has(m.id);
+      members.set(m.id, m);
+      if (fromPeerId && clientConns.has(fromPeerId)) clientConns.get(fromPeerId)._memberId = m.id;
+      renderMembers();
+      if (isNew) { addSysMsg(`${m.emoji} ${m.name} joined the squad!`); playPop(780); }
+      if (isHost && fromPeerId && clientConns.has(fromPeerId)) {
+        clientConns.get(fromPeerId).send({ type: 'sync_state', channels, messages: messages.slice(-60), members: Array.from(members.values()) });
+      } else if (fromBC && isNew) {
+        bc.postMessage({ type: 'hello', member: me });
+      }
+    } else if (pkt.type === 'sync_state') {
+      if (Array.isArray(pkt.channels)) {
+        pkt.channels.forEach(c => { if (!channels.some(x => x.id === c.id)) channels.push({ ...c, unread: 0 }); });
+        renderChannels();
+      }
+      if (Array.isArray(pkt.members)) { pkt.members.forEach(m => members.set(m.id, m)); renderMembers(); }
+      if (Array.isArray(pkt.messages)) {
+        pkt.messages.forEach(m => { if (!messages.some(x => x.id === m.id)) messages.push(m); });
+        renderMessages(true);
+      }
+    } else if (pkt.type === 'leave') {
+      members.delete(pkt.id); renderMembers();
+    } else if (pkt.type === 'msg' && pkt.msg) {
+      if (messages.some(x => x.id === pkt.msg.id)) return;
+      messages.push(pkt.msg);
+      if (pkt.msg.ch !== activeCh) {
+        const ch = channels.find(c => c.id === pkt.msg.ch);
+        if (ch) ch.unread = (ch.unread || 0) + 1;
+      } else {
+        renderMessages(true);
+      }
+      renderChannels();
+      if (pkt.msg.senderId !== me.id) playPop(580);
+    } else if (pkt.type === 'react') {
+      applyReactionLocal(pkt.msgId, pkt.emoji, pkt.userId);
+    } else if (pkt.type === 'vote') {
+      applyVoteLocal(pkt.msgId, pkt.optIdx, pkt.userId);
+    } else if (pkt.type === 'typing' && pkt.userId !== me.id) {
+      typingUsers.set(pkt.userId, { name: pkt.name, until: Date.now() + 2600 });
+      renderTyping();
+    } else if (pkt.type === 'new_ch' && pkt.ch) {
+      if (!channels.some(c => c.id === pkt.ch.id)) {
+        channels.push({ ...pkt.ch, icon: '✨', unread: 0 });
+        renderChannels();
+        addSysMsg(`New channel #${pkt.ch.name} created!`);
+      }
+    }
+  }
+
+  function addSysMsg(text) {
+    messages.push({ id: mid(), ch: activeCh, sys: true, text, ts: Date.now() });
+    renderMessages(true);
+  }
+
+  function applyReactionLocal(msgId, emoji, userId) {
+    const m = messages.find(x => x.id === msgId);
+    if (!m) return;
+    if (!m.reactions) m.reactions = {};
+    if (!m.reactions[emoji]) m.reactions[emoji] = [];
+    const idx = m.reactions[emoji].indexOf(userId);
+    if (idx >= 0) m.reactions[emoji].splice(idx, 1);
+    else m.reactions[emoji].push(userId);
+    if (m.reactions[emoji].length === 0) delete m.reactions[emoji];
+    renderMessages(false);
+  }
+
+  function applyVoteLocal(msgId, optIdx, userId) {
+    const m = messages.find(x => x.id === msgId);
+    if (!m || !m.poll) return;
+    m.poll.options.forEach(o => { const i = o.votes.indexOf(userId); if (i >= 0) o.votes.splice(i, 1); });
+    if (m.poll.options[optIdx]) m.poll.options[optIdx].votes.push(userId);
+    renderMessages(false);
+  }
+
+  function sendMessage({ text = '', img = null, poll = null }) {
+    const msg = {
+      id: mid(), ch: activeCh,
+      senderId: me.id, senderName: me.name, emoji: me.emoji, color: me.color,
+      text, img, poll,
+      reply: replyingTo ? { name: replyingTo.senderName, text: replyingTo.text || (replyingTo.img ? '[Photo]' : '[Poll]') } : null,
+      reactions: {}, ts: Date.now()
+    };
+    messages.push(msg);
+    clearReply();
+    renderChannels();
+    renderMessages(true);
+    broadcastPacket({ type: 'msg', msg });
+    if (demoBots && !poll) scheduleBotReply(text);
+  }
+
+  const DEMO_FRIENDS = [
+    { id: 'bot_aarav', name: 'Aarav', emoji: '🚀', color: '#0f766e', status: 'Solving Physics numericals' },
+    { id: 'bot_riya',  name: 'Riya',  emoji: '🎧', color: '#be185d', status: 'Listening to lo-fi' }
+  ];
+  const BOT_LINES = [
+    'Did you finish the science assignment yet? 😂',
+    'No SIM card needed and voice/video works over Wi-Fi too 🔥',
+    'Who is hopping on a match after 8 PM tonight?',
+    'Drop the chapter 7 notes photo in #homework-help please!',
+    'Sounds good! Let us do a quick group call in 10 mins.'
+  ];
+  function scheduleBotReply(userText) {
+    const bot = DEMO_FRIENDS[Math.floor(Math.random() * DEMO_FRIENDS.length)];
+    typingUsers.set(bot.id, { name: bot.name, until: Date.now() + 1400 });
+    renderTyping();
+    setTimeout(() => {
+      if (!demoBots) return;
+      typingUsers.delete(bot.id); renderTyping();
+      const reply = userText.toLowerCase().includes('hi') || userText.toLowerCase().includes('hello')
+        ? `Hey ${me.name}! Ready for tomorrow's test?`
+        : BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)];
+      handlePacket({
+        type: 'msg',
+        msg: { id: mid(), ch: activeCh, senderId: bot.id, senderName: bot.name, emoji: bot.emoji, color: bot.color, text: reply, reactions: {}, ts: Date.now() }
+      }, null, false);
+    }, 1150 + Math.random() * 650);
+  }
+
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+
+  function renderChannels() {
+    const el = document.getElementById('channel-list');
+    el.innerHTML = '';
+    channels.forEach(c => {
+      const chMsgs = messages.filter(m => m.ch === c.id && !m.sys);
+      const last = chMsgs[chMsgs.length - 1];
+      const preview = last ? (last.text || (last.poll ? '📊 ' + last.poll.question : '📷 Shared a photo')) : c.desc;
+      const tStr = last ? fmtTime(last.ts) : '';
+      const row = document.createElement('div');
+      row.className = 'ch-row' + (c.id === activeCh ? ' active' : '');
+      row.innerHTML = `
+        <div class="av-circle">${c.icon || '💬'}<span class="online-dot"></span></div>
+        <div class="ch-mid">
+          <div class="ch-name-row">
+            <span class="ch-name"># ${escapeHtml(c.name)}</span>
+            <span class="ch-time">${tStr}</span>
+          </div>
+          <div class="ch-preview-row">
+            <span class="ch-preview">${escapeHtml(preview)}</span>
+            ${c.unread ? `<span class="unread-dot">${c.unread}</span>` : (last ? '<span class="ticks">✓✓</span>' : '')}
+          </div>
+        </div>
+      `;
+      row.addEventListener('click', () => {
+        activeCh = c.id;
+        c.unread = 0;
+        document.getElementById('active-ch-title').textContent = '# ' + c.name;
+        document.getElementById('active-ch-icon').textContent = c.icon || '💬';
+        document.getElementById('active-ch-desc').textContent = 'Online • ' + (c.desc || 'Mischat Channel');
+        document.getElementById('sidebar').classList.remove('open');
+        renderChannels();
+        renderMessages(true);
+      });
+      el.appendChild(row);
+    });
+  }
+
+  function renderMembers() {
+    const el = document.getElementById('member-list');
+    el.innerHTML = '';
+    document.getElementById('online-count').textContent = members.size;
+    document.getElementById('me-avatar-emoji').textContent = me.emoji;
+    members.forEach(m => {
+      const row = document.createElement('div');
+      row.className = 'ch-row';
+      row.style.cursor = 'default';
+      row.innerHTML = `
+        <div class="av-circle" style="width:34px;height:34px;font-size:15px;">${m.emoji}<span class="online-dot"></span></div>
+        <div class="ch-mid">
+          <div class="ch-name">${escapeHtml(m.name)}${m.id === me.id ? ' (You)' : ''}</div>
+          <div class="ch-preview">${escapeHtml(m.status || 'Online')}</div>
+        </div>
+        ${m.id !== me.id && m.peerId ? `<button class="member-call-btn" type="button" data-call-peer="${escapeHtml(m.peerId)}" data-call-name="${escapeHtml(m.name)}" data-call-emoji="${escapeHtml(m.emoji)}">Call</button>` : ''}
+      `;
+      const cbtn = row.querySelector('[data-call-peer]');
+      if (cbtn) {
+        cbtn.addEventListener('click', () => {
+          startCall(true, [{ peerId: cbtn.dataset.callPeer, name: cbtn.dataset.callName, emoji: cbtn.dataset.callEmoji }]);
+        });
+      }
+      el.appendChild(row);
+    });
+  }
+
+  function renderTyping() {
+    const now = Date.now();
+    const names = [];
+    typingUsers.forEach((v, k) => { if (v.until > now) names.push(v.name); else typingUsers.delete(k); });
+    document.getElementById('typing-bar').textContent = names.length ? `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} typing...` : '';
+  }
+  setInterval(renderTyping, 900);
+
+  function renderMessages(scrollBottom = false) {
+    const box = document.getElementById('messages');
+    const q = searchQ.trim().toLowerCase();
+    const list = messages.filter(m => m.ch === activeCh && (!q || (m.text || '').toLowerCase().includes(q) || (m.senderName || '').toLowerCase().includes(q)));
+    box.innerHTML = '';
+
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'sys-msg';
+      empty.textContent = q ? `No messages matching "${q}" in #${activeCh}` : `Welcome to #${activeCh}! Share your Room Code with school friends to chat, call, or video call live.`;
+      box.appendChild(empty);
+      return;
+    }
+
+    list.forEach(m => {
+      if (m.sys) {
+        const s = document.createElement('div');
+        s.className = 'sys-msg';
+        s.textContent = m.text;
+        box.appendChild(s);
+        return;
+      }
+      const isMe = m.senderId === me.id;
+      const row = document.createElement('div');
+      row.className = 'msg-row' + (isMe ? ' me' : '');
+
+      if (!isMe) {
+        const av = document.createElement('div');
+        av.className = 'msg-av';
+        av.textContent = m.emoji || '😎';
+        row.appendChild(av);
+      }
+
+      const col = document.createElement('div');
+      col.className = 'msg-col';
+
+      const bub = document.createElement('div');
+      bub.className = 'msg-bubble';
+      if (!isMe) {
+        const sn = document.createElement('div');
+        sn.className = 'msg-sender-inline';
+        sn.textContent = m.senderName;
+        bub.appendChild(sn);
+      }
+      if (m.reply) {
+        const rq = document.createElement('div');
+        rq.className = 'reply-quote';
+        rq.innerHTML = `<b>${escapeHtml(m.reply.name)}:</b> ${escapeHtml(m.reply.text.slice(0, 70))}`;
+        bub.appendChild(rq);
+      }
+      if (m.text) {
+        const tx = document.createElement('div');
+        tx.textContent = m.text;
+        bub.appendChild(tx);
+      }
+      if (m.img) {
+        const im = document.createElement('img');
+        im.className = 'msg-img'; im.src = m.img; im.alt = 'Shared photo';
+        bub.appendChild(im);
+      }
+      if (m.poll) {
+        const pc = document.createElement('div');
+        pc.className = 'poll-card';
+        const totalVotes = m.poll.options.reduce((acc, o) => acc + o.votes.length, 0);
+        pc.innerHTML = `<div class="poll-q">📊 ${escapeHtml(m.poll.question)}</div>`;
+        m.poll.options.forEach((opt, idx) => {
+          const pct = totalVotes ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'poll-opt';
+          btn.innerHTML = `<div class="poll-bar" style="width:${pct}%;"></div><span>${escapeHtml(opt.label)}</span><span>${opt.votes.length} (${pct}%)</span>`;
+          btn.addEventListener('click', () => {
+            applyVoteLocal(m.id, idx, me.id);
+            broadcastPacket({ type: 'vote', msgId: m.id, optIdx: idx, userId: me.id });
+          });
+          pc.appendChild(btn);
+        });
+        bub.appendChild(pc);
+      }
+      col.appendChild(bub);
+
+      const foot = document.createElement('div');
+      foot.className = 'msg-foot';
+      foot.innerHTML = `<span>${fmtTime(m.ts)}</span>${isMe ? '<span class="ticks">✓✓</span>' : ''}`;
+      col.appendChild(foot);
+
+      const rKeys = Object.keys(m.reactions || {});
+      if (rKeys.length > 0) {
+        const rBar = document.createElement('div');
+        rBar.className = 'reactions-bar';
+        rKeys.forEach(em => {
+          const arr = m.reactions[em];
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'react-pill' + (arr.includes(me.id) ? ' mine' : '');
+          pill.textContent = `${em} ${arr.length}`;
+          pill.addEventListener('click', () => {
+            applyReactionLocal(m.id, em, me.id);
+            broadcastPacket({ type: 'react', msgId: m.id, emoji: em, userId: me.id });
+          });
+          rBar.appendChild(pill);
+        });
+        col.appendChild(rBar);
+      }
+
+      const acts = document.createElement('div');
+      acts.className = 'msg-actions';
+      const repBtn = document.createElement('button');
+      repBtn.type = 'button'; repBtn.className = 'mini-act'; repBtn.textContent = 'Reply';
+      repBtn.addEventListener('click', () => {
+        replyingTo = m;
+        document.getElementById('reply-text').textContent = `Replying to ${m.senderName}: "${(m.text || '[Media]').slice(0, 50)}"`;
+        document.getElementById('reply-banner').classList.add('show');
+        document.getElementById('msg-input').focus();
+      });
+      acts.appendChild(repBtn);
+      QUICK_REACTS.forEach(em => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'mini-act'; b.textContent = em;
+        b.addEventListener('click', () => {
+          applyReactionLocal(m.id, em, me.id);
+          broadcastPacket({ type: 'react', msgId: m.id, emoji: em, userId: me.id });
+        });
+        acts.appendChild(b);
+      });
+      col.appendChild(acts);
+
+      row.appendChild(col);
+      box.appendChild(row);
+    });
+    if (scrollBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function clearReply() {
+    replyingTo = null;
+    document.getElementById('reply-banner').classList.remove('show');
+  }
+
+  // ---- Voice & Video Calling ----
+  function startRingtone() {
+    stopRingtone();
+    playPop(740);
+    ringInterval = setInterval(() => { playPop(740); setTimeout(() => playPop(880), 180); }, 1600);
+  }
+  function stopRingtone() { if (ringInterval) { clearInterval(ringInterval); ringInterval = null; } }
+
+  function updateCallTimer() {
+    const sec = Math.max(0, Math.floor((Date.now() - callStartTs) / 1000));
+    document.getElementById('call-timer').textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }
+
+  function renderCallGrid() {
+    const grid = document.getElementById('call-grid');
+    grid.innerHTML = '';
+    if (localStream) {
+      const tile = document.createElement('div');
+      tile.className = 'video-tile';
+      const v = document.createElement('video');
+      v.muted = true; v.autoplay = true; v.playsInline = true; v.srcObject = localStream;
+      tile.appendChild(v);
+      const av = document.createElement('div');
+      av.className = 'tile-avatar' + (callVideoOn && localStream.getVideoTracks().some(t => t.enabled) ? ' hidden' : '');
+      av.innerHTML = `<div style="font-size:32px;">${me.emoji}</div><div style="font-size:11.5px;color:#9ca3af;">Camera Off</div>`;
+      tile.appendChild(av);
+      const lbl = document.createElement('div');
+      lbl.className = 'tile-label';
+      lbl.textContent = `${me.name} (You)${callMicOn ? '' : ' • Muted'}`;
+      tile.appendChild(lbl);
+      grid.appendChild(tile);
+    }
+    activeCalls.forEach((entry, pid) => {
+      const tile = document.createElement('div');
+      tile.className = 'video-tile';
+      const v = document.createElement('video');
+      v.autoplay = true; v.playsInline = true;
+      if (entry.stream) v.srcObject = entry.stream;
+      tile.appendChild(v);
+      const hasVid = entry.stream && entry.stream.getVideoTracks().length > 0;
+      const av = document.createElement('div');
+      av.className = 'tile-avatar' + (hasVid ? ' hidden' : '');
+      av.innerHTML = `<div style="font-size:32px;">${entry.emoji || '🎧'}</div><div style="font-size:11.5px;color:#22c55e;">${entry.stream ? 'Voice Connected' : 'Ringing...'}</div>`;
+      tile.appendChild(av);
+      const lbl = document.createElement('div');
+      lbl.className = 'tile-label';
+      lbl.textContent = entry.name || pid.slice(0, 10);
+      tile.appendChild(lbl);
+      grid.appendChild(tile);
+    });
+    document.getElementById('call-status-label').textContent =
+      activeCalls.size > 0 ? `Live Call (${activeCalls.size + 1})` : 'Waiting for friends to join call...';
+  }
+
+  function attachMediaCall(call, name, emoji) {
+    activeCalls.set(call.peer, { call, stream: null, name, emoji });
+    renderCallGrid();
+    call.on('stream', (remoteStream) => { const e = activeCalls.get(call.peer); if (e) { e.stream = remoteStream; renderCallGrid(); } });
+    call.on('close', () => { activeCalls.delete(call.peer); renderCallGrid(); });
+    call.on('error', () => { activeCalls.delete(call.peer); renderCallGrid(); });
+  }
+
+  async function acquireMedia(withVideo) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Unavailable');
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { width: { ideal: 640 }, height: { ideal: 360 } } : false });
+    } catch (err) {
+      if (withVideo) {
+        showToast('Camera unavailable — falling back to Voice Call');
+        callVideoOn = false;
+        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      throw err;
+    }
+  }
+
+  async function startCall(withVideo, specificTargets = null) {
+    try {
+      callVideoOn = withVideo; callMicOn = true;
+      if (!localStream) localStream = await acquireMedia(withVideo);
+      inCall = true; callStartTs = Date.now();
+      clearInterval(callTimerInt);
+      callTimerInt = setInterval(updateCallTimer, 1000); updateCallTimer();
+      document.getElementById('call-stage').classList.add('active');
+      document.getElementById('btn-mic-toggle').textContent = 'Mic: ON';
+      document.getElementById('btn-mic-toggle').classList.remove('off');
+      document.getElementById('btn-cam-toggle').textContent = callVideoOn ? 'Cam: ON' : 'Cam: OFF';
+      document.getElementById('btn-cam-toggle').classList.toggle('off', !callVideoOn);
+
+      const targets = specificTargets || Array.from(members.values()).filter(m => m.id !== me.id && m.peerId);
+      if (peer && !peer.destroyed && targets.length > 0) {
+        targets.forEach(t => {
+          if (activeCalls.has(t.peerId)) return;
+          const call = peer.call(t.peerId, localStream, { metadata: { name: me.name, emoji: me.emoji, video: withVideo } });
+          if (call) attachMediaCall(call, t.name, t.emoji);
+        });
+        addSysMsg(`${me.name} started a ${withVideo ? 'Video' : 'Voice'} Call!`);
+        broadcastPacket({ type: 'msg', msg: { id: mid(), ch: activeCh, sys: true, text: `${me.name} started a ${withVideo ? 'Video' : 'Voice'} Call — click Voice/Video to join!`, ts: Date.now() } });
+      } else {
+        showToast('Call ready! Share your Room Code so friends can join.');
+      }
+      renderCallGrid();
+    } catch (_) {
+      showToast('Mic/Camera permission needed for live calling.');
+    }
+  }
+
+  function endCall() {
+    stopRingtone(); inCall = false; clearInterval(callTimerInt);
+    activeCalls.forEach(e => { try { e.call.close(); } catch (_) {} });
+    activeCalls.clear();
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    document.getElementById('call-stage').classList.remove('active');
+    document.getElementById('call-grid').innerHTML = '';
+    showToast('Call ended');
+  }
+
+  async function acceptPendingCall(withVideo) {
+    stopRingtone();
+    document.getElementById('modal-incoming').classList.add('hidden');
+    if (!pendingCall) return;
+    const call = pendingCall; pendingCall = null;
+    try {
+      callVideoOn = withVideo; callMicOn = true;
+      localStream = await acquireMedia(withVideo);
+      inCall = true; callStartTs = Date.now();
+      clearInterval(callTimerInt); callTimerInt = setInterval(updateCallTimer, 1000);
+      document.getElementById('call-stage').classList.add('active');
+      call.answer(localStream);
+      attachMediaCall(call, (call.metadata && call.metadata.name) || 'Friend', (call.metadata && call.metadata.emoji) || '📞');
+    } catch (_) {
+      showToast('Could not access mic/camera to answer call');
+      try { call.close(); } catch (_) {}
+    }
+  }
+
+  // ---- Public Internet Directory & Invite Links ----
+  const LOBBY_ID = 'mischat-public-directory-v1';
+  function getInviteUrl() {
+    try {
+      const u = new URL(window.location.href);
+      if (u.protocol.startsWith('http')) { u.searchParams.set('room', roomCode); return u.toString(); }
+    } catch (_) {}
+    return `https://yourname.github.io/mischat/?room=${roomCode}`;
+  }
+
+  function copyText(val, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(() => showToast(label)).catch(() => fallbackCopy());
+    } else fallbackCopy();
+    function fallbackCopy() {
+      const ta = document.createElement('textarea');
+      ta.value = val; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(label); } catch (_) { showToast(val); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function announcePublicRoom() {
+    publicRooms.set(roomCode, { code: roomCode, hostName: me.name, count: members.size, tag: 'Mischat Room', ts: Date.now() });
+    if (typeof Peer === 'undefined') return;
+    try {
+      if (lobbyConn && lobbyConn.open) { lobbyConn.send({ type: 'reg', room: publicRooms.get(roomCode) }); return; }
+      const lp = new Peer(LOBBY_ID);
+      lp.on('open', () => {
+        lobbyPeer = lp;
+        lp.on('connection', (c) => {
+          c.on('data', (d) => {
+            if (d && d.type === 'reg' && d.room) publicRooms.set(d.room.code, d.room);
+            if (d && d.type === 'list') c.send({ type: 'dir', rooms: Array.from(publicRooms.values()) });
+          });
+        });
+      });
+      lp.on('error', () => {
+        if (!peer || peer.destroyed) return;
+        const c = peer.connect(LOBBY_ID, { reliable: true });
+        lobbyConn = c;
+        c.on('open', () => { c.send({ type: 'reg', room: publicRooms.get(roomCode) }); c.send({ type: 'list' }); });
+        c.on('data', (d) => { if (d && d.type === 'dir' && Array.isArray(d.rooms)) { d.rooms.forEach(r => publicRooms.set(r.code, r)); renderDirectory(); } });
+      });
+    } catch (_) {}
+  }
+
+  function renderDirectory() {
+    const el = document.getElementById('dir-list');
+    el.innerHTML = '';
+    if (isHost && isPublicRoom) {
+      publicRooms.set(roomCode, { code: roomCode, hostName: me.name, count: members.size, tag: 'Your Room', ts: Date.now() });
+    }
+    const items = Array.from(publicRooms.values());
+    if (items.length === 0) {
+      el.innerHTML = '<div class="sys-msg">No public rooms found yet — host a public room or share your Room Code!</div>';
+      return;
+    }
+    items.forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'dir-card';
+      row.innerHTML = `
+        <div>
+          <div style="font-weight:700;font-size:13px;">${escapeHtml(r.code)}<span class="dir-tag">${escapeHtml(r.tag || 'Public')}</span></div>
+          <div style="font-size:11.5px;color:var(--ink-soft);">Host: ${escapeHtml(r.hostName)} &bull; ${r.count || 1} online</div>
+        </div>
+        <button class="pill-btn solid" type="button">${r.code === roomCode ? 'Current' : 'Join'}</button>
+      `;
+      const btn = row.querySelector('button');
+      if (r.code !== roomCode) {
+        btn.addEventListener('click', () => {
+          document.getElementById('modal-discover').classList.add('hidden');
+          document.getElementById('modal-profile').classList.add('hidden');
+          connectRoom(r.code, false);
+        });
+      }
+      el.appendChild(row);
+    });
+  }
+
+  function openDiscoverModal() {
+    document.getElementById('invite-url-preview').textContent = getInviteUrl();
+    renderDirectory();
+    document.getElementById('modal-discover').classList.remove('hidden');
+    if (peer && !peer.destroyed) {
+      try {
+        const c = peer.connect(LOBBY_ID, { reliable: true });
+        c.on('open', () => c.send({ type: 'list' }));
+        c.on('data', (d) => { if (d && d.type === 'dir' && Array.isArray(d.rooms)) { d.rooms.forEach(r => publicRooms.set(r.code, r)); renderDirectory(); } });
+      } catch (_) {}
+    }
+  }
+
+  // ---- UI Bindings ----
+  const emojiPick = document.getElementById('emoji-pick');
+  AVATARS.forEach((em, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'emoji-opt' + (em === me.emoji ? ' sel' : '');
+    b.textContent = em;
+    b.addEventListener('click', () => {
+      me.emoji = em; me.color = COLORS[idx % COLORS.length];
+      emojiPick.querySelectorAll('.emoji-opt').forEach(x => x.classList.toggle('sel', x === b));
+    });
+    emojiPick.appendChild(b);
+  });
+
+  function openProfileModal() {
+    document.getElementById('inp-name').value = me.name;
+    document.getElementById('inp-status').value = me.status;
+    document.getElementById('inp-room').value = roomCode;
+    document.getElementById('modal-profile').classList.remove('hidden');
+  }
+
+  function submitProfile(hostMode) {
+    me.name = document.getElementById('inp-name').value.trim() || 'Student';
+    me.status = document.getElementById('inp-status').value.trim() || 'Online on Wi-Fi';
+    const rc = document.getElementById('inp-room').value.trim();
+    document.getElementById('modal-profile').classList.add('hidden');
+    connectRoom(rc || randCode(), hostMode);
+    renderChannels(); renderMembers(); renderMessages(true);
+  }
+
+  document.getElementById('btn-host-room').addEventListener('click', () => submitProfile(true));
+  document.getElementById('btn-join-room').addEventListener('click', () => submitProfile(false));
+  document.getElementById('btn-rand-room').addEventListener('click', () => { document.getElementById('inp-room').value = randCode(); });
+  document.getElementById('btn-join-modal').addEventListener('click', openProfileModal);
+  document.getElementById('btn-edit-profile').addEventListener('click', openProfileModal);
+  document.getElementById('btn-brand-home').addEventListener('click', () => { activeCh = 'general'; renderChannels(); renderMessages(true); });
+  document.getElementById('rail-chat').addEventListener('click', () => { document.getElementById('sidebar').classList.toggle('open'); });
+  document.getElementById('rail-discover').addEventListener('click', openDiscoverModal);
+  document.getElementById('rail-new-ch').addEventListener('click', () => document.getElementById('modal-ch').classList.remove('hidden'));
+  document.getElementById('rail-poll').addEventListener('click', () => document.getElementById('modal-poll').classList.remove('hidden'));
+
+  document.getElementById('btn-copy-code').addEventListener('click', () => copyText(roomCode, `Copied Room Code: ${roomCode}`));
+  document.getElementById('btn-copy-link').addEventListener('click', () => copyText(`Join my Mischat (${roomCode}): ${getInviteUrl()}`, 'Copied invite link!'));
+  document.getElementById('btn-copy-link-2').addEventListener('click', () => copyText(`Join my Mischat (${roomCode}): ${getInviteUrl()}`, 'Copied invite link!'));
+
+  document.getElementById('btn-demo-toggle').addEventListener('click', () => {
+    demoBots = !demoBots;
+    document.getElementById('btn-demo-toggle').textContent = demoBots ? 'Bot: ON' : 'Bot: OFF';
+    if (demoBots) {
+      DEMO_FRIENDS.forEach(b => members.set(b.id, b));
+      addSysMsg('Demo classmates Aarav & Riya joined so you can test replies!');
+    } else {
+      DEMO_FRIENDS.forEach(b => members.delete(b.id));
+    }
+    renderMembers();
+  });
+
+  document.getElementById('btn-theme').addEventListener('click', () => {
+    document.body.classList.toggle('dark');
+    showToast(document.body.classList.contains('dark') ? 'Dark mode enabled' : 'Light mode enabled');
+  });
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    soundOn = !soundOn;
+    showToast(soundOn ? 'Notification sounds ON' : 'Notification sounds muted');
+  });
+  document.getElementById('btn-menu').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+  document.getElementById('search-input').addEventListener('input', (e) => { searchQ = e.target.value; renderMessages(false); });
+  document.getElementById('btn-cancel-reply').addEventListener('click', clearReply);
+
+  let lastTypingSent = 0;
+  document.getElementById('msg-input').addEventListener('input', () => {
+    if (Date.now() - lastTypingSent > 1500) {
+      lastTypingSent = Date.now();
+      broadcastPacket({ type: 'typing', userId: me.id, name: me.name });
+    }
+  });
+  document.getElementById('composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('msg-input');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    sendMessage({ text });
+  });
+
+  document.getElementById('btn-img').addEventListener('click', () => document.getElementById('img-input').click());
+  document.getElementById('img-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 680;
+        let w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) { const s = maxSide / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        sendMessage({ img: c.toDataURL('image/jpeg', 0.72) });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('btn-poll').addEventListener('click', () => document.getElementById('modal-poll').classList.remove('hidden'));
+  document.getElementById('btn-poll-cancel').addEventListener('click', () => document.getElementById('modal-poll').classList.add('hidden'));
+  document.getElementById('btn-poll-send').addEventListener('click', () => {
+    const q = document.getElementById('poll-q').value.trim();
+    const opts = [document.getElementById('poll-o1').value.trim(), document.getElementById('poll-o2').value.trim(), document.getElementById('poll-o3').value.trim()].filter(Boolean);
+    if (!q || opts.length < 2) { showToast('Enter a question and at least 2 options'); return; }
+    sendMessage({ poll: { question: q, options: opts.map(label => ({ label, votes: [] })) } });
+    ['poll-q','poll-o1','poll-o2','poll-o3'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('modal-poll').classList.add('hidden');
+  });
+
+  document.getElementById('btn-add-ch').addEventListener('click', () => document.getElementById('modal-ch').classList.remove('hidden'));
+  document.getElementById('btn-ch-cancel').addEventListener('click', () => document.getElementById('modal-ch').classList.add('hidden'));
+  document.getElementById('btn-ch-create').addEventListener('click', () => {
+    const raw = document.getElementById('inp-ch-name').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    const desc = document.getElementById('inp-ch-desc').value.trim() || 'Mischat channel';
+    if (!raw) { showToast('Enter a channel name'); return; }
+    if (channels.some(c => c.id === raw)) { showToast('Channel already exists'); return; }
+    const ch = { id: raw, name: raw, icon: '✨', desc, unread: 0 };
+    channels.push(ch);
+    broadcastPacket({ type: 'new_ch', ch });
+    activeCh = ch.id;
+    document.getElementById('active-ch-title').textContent = '# ' + ch.name;
+    document.getElementById('active-ch-desc').textContent = 'Online • ' + ch.desc;
+    document.getElementById('inp-ch-name').value = '';
+    document.getElementById('inp-ch-desc').value = '';
+    document.getElementById('modal-ch').classList.add('hidden');
+    renderChannels(); renderMessages(true);
+  });
+
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const lines = messages.map(m => m.sys ? `[SYSTEM] ${m.text}` : `[${fmtTime(m.ts)}] #${m.ch} ${m.senderName}: ${m.text || (m.poll ? '[Poll] ' + m.poll.question : '[Photo]')}`);
+    const blob = new Blob([lines.join('\n') || 'No messages yet.'], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `Mischat_${roomCode}.txt`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    showToast('Exported chat log!');
+  });
+
+  document.getElementById('btn-voice-call').addEventListener('click', () => startCall(false));
+  document.getElementById('btn-video-call').addEventListener('click', () => startCall(true));
+  document.getElementById('btn-end-call').addEventListener('click', endCall);
+  document.getElementById('btn-mic-toggle').addEventListener('click', () => {
+    if (!localStream) return;
+    callMicOn = !callMicOn;
+    localStream.getAudioTracks().forEach(t => { t.enabled = callMicOn; });
+    const b = document.getElementById('btn-mic-toggle');
+    b.textContent = callMicOn ? 'Mic: ON' : 'Mic: MUTED'; b.classList.toggle('off', !callMicOn);
+    renderCallGrid();
+  });
+  document.getElementById('btn-cam-toggle').addEventListener('click', () => {
+    if (!localStream) return;
+    const vt = localStream.getVideoTracks();
+    if (vt.length === 0) { showToast('This is a voice-only call'); return; }
+    callVideoOn = !callVideoOn;
+    vt.forEach(t => { t.enabled = callVideoOn; });
+    const b = document.getElementById('btn-cam-toggle');
+    b.textContent = callVideoOn ? 'Cam: ON' : 'Cam: OFF'; b.classList.toggle('off', !callVideoOn);
+    renderCallGrid();
+  });
+  document.getElementById('btn-screen-share').addEventListener('click', async () => {
+    if (!inCall || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      showToast('Screen sharing requires an active call in a desktop browser'); return;
+    }
+    try {
+      const ss = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const st = ss.getVideoTracks()[0];
+      activeCalls.forEach(({ call }) => {
+        const sender = call.peerConnection && call.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+        if (sender) sender.replaceTrack(st);
+      });
+      const old = localStream.getVideoTracks()[0];
+      if (old) localStream.removeTrack(old);
+      localStream.addTrack(st); callVideoOn = true; renderCallGrid();
+      showToast('Sharing screen with squad!');
+      st.onended = () => {
+        if (old && localStream) {
+          localStream.removeTrack(st); localStream.addTrack(old);
+          activeCalls.forEach(({ call }) => {
+            const sender = call.peerConnection && call.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+            if (sender) sender.replaceTrack(old);
+          });
+          renderCallGrid();
+        }
+      };
+    } catch (_) { showToast('Screen share cancelled'); }
+  });
+
+  document.getElementById('btn-accept-audio').addEventListener('click', () => acceptPendingCall(false));
+  document.getElementById('btn-accept-video').addEventListener('click', () => acceptPendingCall(true));
+  document.getElementById('btn-decline-call').addEventListener('click', () => {
+    stopRingtone(); document.getElementById('modal-incoming').classList.add('hidden');
+    if (pendingCall) { try { pendingCall.close(); } catch (_) {} pendingCall = null; }
+  });
+
+  document.getElementById('btn-discover').addEventListener('click', openDiscoverModal);
+  document.getElementById('btn-open-discover-from-init').addEventListener('click', openDiscoverModal);
+  document.getElementById('btn-dir-close').addEventListener('click', () => document.getElementById('modal-discover').classList.add('hidden'));
+  document.getElementById('btn-dir-close-2').addEventListener('click', () => document.getElementById('modal-discover').classList.add('hidden'));
+  document.getElementById('btn-dir-refresh').addEventListener('click', () => { openDiscoverModal(); showToast('Directory refreshed'); });
+  document.getElementById('tab-public').addEventListener('click', () => {
+    document.getElementById('tab-public').classList.add('active'); document.getElementById('tab-publish').classList.remove('active');
+    document.getElementById('pane-public').style.display = 'block'; document.getElementById('pane-publish').style.display = 'none';
+  });
+  document.getElementById('tab-publish').addEventListener('click', () => {
+    document.getElementById('tab-publish').classList.add('active'); document.getElementById('tab-public').classList.remove('active');
+    document.getElementById('pane-publish').style.display = 'block'; document.getElementById('pane-public').style.display = 'none';
+  });
+  document.getElementById('chk-public').addEventListener('change', (e) => { isPublicRoom = e.target.checked; });
+
+  try {
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) roomCode = urlRoom.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 18);
+  } catch (_) {}
+
+  renderChannels();
+  renderMembers();
+  openProfileModal();
+})();
+</script>
+</body>
+</html>
